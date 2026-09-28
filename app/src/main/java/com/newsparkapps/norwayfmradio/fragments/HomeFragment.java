@@ -4,6 +4,7 @@ import static com.newsparkapps.norwayfmradio.FmConstants.APP_URL;
 import static com.newsparkapps.norwayfmradio.FmConstants.FM_JSON_URL;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -40,8 +41,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.android.volley.DefaultRetryPolicy;
 import com.android.volley.Request;
 import com.android.volley.toolbox.ImageLoader;
-import com.android.volley.toolbox.NetworkImageView;
 import com.android.volley.toolbox.StringRequest;
+import com.bumptech.glide.Glide;
 import com.facebook.shimmer.ShimmerFrameLayout;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
@@ -50,8 +51,10 @@ import com.newsparkapps.norwayfmradio.MyApp;
 import com.newsparkapps.norwayfmradio.PlaybackStatus;
 import com.newsparkapps.norwayfmradio.R;
 import com.newsparkapps.norwayfmradio.RadioManager;
+import com.newsparkapps.norwayfmradio.ReviewManager;
 import com.newsparkapps.norwayfmradio.Station;
 import com.newsparkapps.norwayfmradio.StationChangedEvent;
+import com.newsparkapps.norwayfmradio.UserActionTracker;
 import com.newsparkapps.norwayfmradio.Utils;
 import com.newsparkapps.norwayfmradio.activities.Exit;
 import com.newsparkapps.norwayfmradio.activities.Home;
@@ -89,7 +92,7 @@ public class HomeFragment extends BaseFragment {
     private Handler handler = new Handler(Looper.getMainLooper());
     private Runnable holdRunnable;
     private TextView subPlayerName;
-    private NetworkImageView subPlayerImage;
+    private ImageView subPlayerImage;
     private RadioManager radioManager;
     private ImageLoader imageLoader;
     private Station pendingStation;
@@ -102,7 +105,7 @@ public class HomeFragment extends BaseFragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        
+
         requireActivity().addMenuProvider(
                 new MenuProvider() {
                     @Override
@@ -136,6 +139,7 @@ public class HomeFragment extends BaseFragment {
         );
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     @Nullable
     @Override
     public View onCreateView(
@@ -154,6 +158,8 @@ public class HomeFragment extends BaseFragment {
 
         db = new DatabaseHandler(requireContext());
 
+        setupRecyclerView();
+        setupClickListeners();
 
         promo.setOnTouchListener((v, event) -> {
 
@@ -164,7 +170,7 @@ public class HomeFragment extends BaseFragment {
                     holdRunnable = () -> {
                         // 🔥 Action after 6 seconds hold
 
-                        Intent a = new Intent(requireActivity(),StreamValidatorActivity.class);
+                        Intent a = new Intent(requireActivity(), StreamValidatorActivity.class);
                         startActivity(a);
                     };
 
@@ -181,13 +187,8 @@ public class HomeFragment extends BaseFragment {
 
             return false;
         });
-        
-        setupRecyclerView();
-        setupClickListeners();
-
 
         radioManager = RadioManager.with(requireContext());
-        imageLoader = MyApp.getInstance().getImageLoader();
 
 
         if (shouldFetchFromServer()) {
@@ -207,6 +208,10 @@ public class HomeFragment extends BaseFragment {
             shimmerFrameLayout.stopShimmer();
             shimmerFrameLayout.setVisibility(View.GONE);
 
+
+            if (UserActionTracker.launchCount(requireContext()) > 5) {
+                ReviewManager.checkAndLaunchReview(requireActivity());
+            }
         }
 
         requestNotificationPermission();
@@ -255,7 +260,7 @@ public class HomeFragment extends BaseFragment {
 
     @Override
     protected String getToolbarTitle() {
-        return "Norway FM Radio";
+        return "Norway FM Radios";
     }
 
     @Override
@@ -266,7 +271,7 @@ public class HomeFragment extends BaseFragment {
         try {
 
             if (!isDataLoaded) {
-               // loadRadioStations();
+                // loadRadioStations();
                 isDataLoaded = true;
             }
         } catch (Exception e) {
@@ -288,15 +293,13 @@ public class HomeFragment extends BaseFragment {
 
         subPlayerName.setText(station.name);
 
-        subPlayerImage.setDefaultImageResId(R.drawable.norway_fm_radio_logo);
-
         if (station.image != null && !station.image.isEmpty()) {
-            subPlayerImage.setImageUrl(
-                    station.image,
-                    imageLoader
-            );
+            Glide.with(requireContext())
+                    .load(station.image)
+                    .placeholder(R.drawable.norway_fm_radio_logo)
+                    .error(R.drawable.norway_fm_radio_logo)
+                    .into(subPlayerImage);
         }
-
         subPlayer.setVisibility(View.VISIBLE);
     }
 

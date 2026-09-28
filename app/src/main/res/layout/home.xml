@@ -29,4 +29,97 @@
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"/>
 
+    <androidx.cardview.widget.CardView
+        android:id="@+id/houseads"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:visibility="gone"
+        app:cardUseCompatPadding="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:padding="5dp"
+            android:background="#FFFFFF">
+
+            <!-- App Icon -->
+            <ImageView
+                android:id="@+id/adImage"
+                android:layout_width="58dp"
+                android:layout_height="58dp"
+                android:layout_marginEnd="11dp"
+                android:scaleType="centerCrop"
+                android:contentDescription="@null" />
+
+            <!-- Main Content -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <!-- Sponsored Label -->
+                <TextView
+                    android:id="@+id/adSponsored"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="AD"
+                    android:textColor="#777777"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.08"
+                    android:maxLines="1" />
+
+                <!-- App Name -->
+                <TextView
+                    android:id="@+id/adName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Cheap flights"
+                    android:textColor="#202124"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+                <!-- Category / Description -->
+                <TextView
+                    android:id="@+id/adCategory"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Travel • Find cheap flights"
+                    android:textColor="#70757A"
+                    android:textSize="12sp"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+            </LinearLayout>
+
+            <!-- CTA Button -->
+            <TextView
+                android:id="@+id/adButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="72dp"
+                android:gravity="center"
+                android:paddingStart="15dp"
+                android:paddingEnd="15dp"
+                android:text="INSTALL"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:background="@drawable/bg_house_ad_button"
+                android:clickable="true"
+                android:focusable="true" />
+
+        </LinearLayout>
+
+    </androidx.cardview.widget.CardView>
+
 </RelativeLayout>

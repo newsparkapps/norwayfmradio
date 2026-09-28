@@ -4,6 +4,7 @@ public class FmConstants {
 
     public FmConstants() {
     }
+    public static String ADMOB_APP_ID = "ca-app-pub-4257458430524860~4362630613";
     public static String BANNER_AD_CODE = "ca-app-pub-4257458430524860/4171058920";
     public static String INTERSTITIAL_AD_CODE = "ca-app-pub-4257458430524860/6605650573";
     public static String OPEN_AD_CODE = "ca-app-pub-4257458430524860/1161752202";

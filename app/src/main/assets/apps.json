@@ -1,0 +1,22 @@
+{
+  "apps": [
+    {
+      "package": "com.ronstech.netbankingindia",
+      "name": "Internet Banking",
+      "category": "Radio",
+      "priority": 12,
+      "image": "https://play-lh.googleusercontent.com/N7UPZhPCYT1y4LQyn-ALnn9YxpiCTBU1xS9_0224UYve1hzuuup8UGD3BVKspT3HQYvIjds9JN5TYLxpHE1vCQ=w240-h480-rw",
+      "url": "https://play.google.com/store/apps/details?id=com.ronstech.netbankingindia",
+      "active": true
+    },
+    {
+      "package": "com.ronstech.whizz",
+      "name": "Cheap flight Tickets",
+      "category": "Travel",
+      "priority": 12,
+      "image": "https://play-lh.googleusercontent.com/mYkl1MRqXJ3EUUUFydc-rl1anOzOtvStVuYxvyZa4imRBYvI483buedAVCa5losApTv-1d3EwtW0oosPSQUj=w240-h480-rw",
+      "url": "https://play.google.com/store/apps/details?id=com.ronstech.whizz",
+      "active": true
+    }
+  ]
+}

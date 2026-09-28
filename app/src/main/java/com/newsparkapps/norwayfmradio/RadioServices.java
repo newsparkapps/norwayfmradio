@@ -9,6 +9,7 @@ import android.app.Service;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.drawable.Drawable;
 import android.net.wifi.WifiManager;
 import android.os.Binder;
 import android.os.Build;
@@ -18,10 +19,12 @@ import android.support.v4.media.session.PlaybackStateCompat;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
-import com.android.volley.VolleyError;
-import com.android.volley.toolbox.ImageLoader;
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.transition.Transition;
 import com.google.android.exoplayer2.C;
 import com.google.android.exoplayer2.ExoPlayer;
 import com.google.android.exoplayer2.MediaItem;
@@ -46,7 +49,6 @@ public class RadioServices extends Service implements Player.Listener {
     private Station currentStation;
     private Bitmap currentLargeIcon;
     boolean userWantsPlayback = false;
-    ImageLoader imageLoader = MyApp.getInstance().getImageLoader();
     public void pause() {
         exoPlayer.pause();
     }
@@ -349,24 +351,31 @@ public class RadioServices extends Service implements Player.Listener {
     /* ===================== STATION IMAGE ===================== */
 
     private void loadStationImageAndUpdateNotification(String imageUrl) {
-        imageLoader.get(imageUrl, new ImageLoader.ImageListener() {
 
-            @Override
-            public void onResponse(
-                    ImageLoader.ImageContainer response,
-                    boolean isImmediate
-            ) {
-                if (response.getBitmap() != null) {
-                    currentLargeIcon = response.getBitmap();
-                    updateNotification();
-                }
-            }
+        Glide.with(getApplicationContext())
+                .asBitmap()
+                .load(imageUrl)
+                .into(new CustomTarget<Bitmap>() {
 
-            @Override
-            public void onErrorResponse(VolleyError error) {
-                Log.e(TAG, "Image load failed", error);
-            }
-        });
+                    @Override
+                    public void onResourceReady(
+                            @NonNull Bitmap resource,
+                            @Nullable Transition<? super Bitmap> transition
+                    ) {
+                        currentLargeIcon = resource;
+                        updateNotification();
+                    }
+
+                    @Override
+                    public void onLoadCleared(@Nullable Drawable placeholder) {
+                        // Nothing to do
+                    }
+
+                    @Override
+                    public void onLoadFailed(@Nullable Drawable errorDrawable) {
+                        Log.e(TAG, "Image load failed: " + imageUrl);
+                    }
+                });
     }
 
     /* ===================== STOP ===================== */

@@ -121,7 +121,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center|center_vertical">
 
-            <com.android.volley.toolbox.NetworkImageView
+            <ImageView
                 android:id="@+id/subplayerimage"
                 android:layout_width="60dp"
                 android:layout_height="60dp"

@@ -9,6 +9,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -22,9 +23,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.volley.toolbox.ImageLoader;
-import com.android.volley.toolbox.NetworkImageView;
+import com.bumptech.glide.Glide;
 import com.newsparkapps.norwayfmradio.GridSpacingItemDecoration;
-import com.newsparkapps.norwayfmradio.MyApp;
 import com.newsparkapps.norwayfmradio.PlaybackStatus;
 import com.newsparkapps.norwayfmradio.R;
 import com.newsparkapps.norwayfmradio.RadioManager;
@@ -50,7 +50,7 @@ public class FavouritesFragment extends BaseFragment {
     private TextView subPlayerName;
     private Station pendingStation;
     private ImageLoader imageLoader;
-    private NetworkImageView subPlayerImage;
+    private ImageView subPlayerImage;
     CustomAdapter adapterMusic;
     DatabaseHandler db;
     private RadioManager radioManager;
@@ -66,7 +66,7 @@ public class FavouritesFragment extends BaseFragment {
             @Nullable Bundle savedInstanceState
     ) {
         View rootView = inflater.inflate(R.layout.favoritesfm, container, false);
- 
+
         List<Shoutcast> shoutcasts = new ArrayList<Shoutcast>();
         subPlayer = rootView.findViewById(R.id.sub_player);
         trigger = rootView.findViewById(R.id.playTrigger);
@@ -78,7 +78,6 @@ public class FavouritesFragment extends BaseFragment {
         radiorecyclerView.setItemAnimator(new DefaultItemAnimator());
 
         radioManager = RadioManager.with(requireActivity());
-        imageLoader = MyApp.getInstance().getImageLoader();
 
         Utils.setFMAnalytics("Favourites", requireContext());
 
@@ -94,7 +93,7 @@ public class FavouritesFragment extends BaseFragment {
         radiorecyclerView.setItemAnimator(new DefaultItemAnimator());
         radiorecyclerView.addItemDecoration(new GridSpacingItemDecoration(columns, 8, true));
         radiorecyclerView.setHasFixedSize(true);
- 
+
 
         trigger.setOnClickListener(v -> togglePlayback());
 
@@ -119,7 +118,7 @@ public class FavouritesFragment extends BaseFragment {
 
         subPlayer.setOnClickListener(v ->
         {
-            activity.loadFragment(new PlayerFragment(), true);
+            activity.loadFragment(new com.newsparkapps.norwayfmradio.fragments.PlayerFragment(), true);
         });
 
         handleBackPress();
@@ -131,9 +130,11 @@ public class FavouritesFragment extends BaseFragment {
     private void updateSubPlayer() {
         if (pendingStation != null) {
             subPlayerName.setText(pendingStation.name);
-            subPlayerImage.setImageUrl(pendingStation.image, imageLoader);
-        } else {
-            subPlayerImage.setDefaultImageResId(R.drawable.norway_fm_radio_logo);
+            Glide.with(requireContext())
+                    .load(pendingStation.image)
+                    .placeholder(R.drawable.norway_fm_radio_logo)
+                    .error(R.drawable.norway_fm_radio_logo)
+                    .into(subPlayerImage);
         }
         subPlayer.setVisibility(VISIBLE);
     }
@@ -212,16 +213,14 @@ public class FavouritesFragment extends BaseFragment {
             trigger.setImageResource(R.drawable.ic_play);
         }
         if (pendingStation != null) {
-            subPlayerImage.setImageUrl(pendingStation.image, imageLoader);
             if (station.image != null && !station.image.isEmpty()) {
-                subPlayerImage.setImageUrl(
-                        station.image,
-                        MyApp.getInstance().getImageLoader()
-                );
+                Glide.with(requireContext())
+                        .load(pendingStation.image)
+                        .placeholder(R.drawable.norway_fm_radio_logo)
+                        .error(R.drawable.norway_fm_radio_logo)
+                        .into(subPlayerImage);
             }
             subPlayerName.setText(station.name);
-        } else {
-            subPlayerImage.setDefaultImageResId(R.drawable.norway_fm_radio_logo);
         }
         subPlayer.setVisibility(VISIBLE);
     }

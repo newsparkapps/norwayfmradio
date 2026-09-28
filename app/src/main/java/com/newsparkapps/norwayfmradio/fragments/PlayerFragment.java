@@ -2,6 +2,7 @@ package com.newsparkapps.norwayfmradio.fragments;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.drawable.Drawable;
 import android.media.AudioManager;
 import android.os.Bundle;
 import android.util.Log;
@@ -18,12 +19,11 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.android.volley.VolleyError;
-import com.android.volley.toolbox.ImageLoader;
-import com.android.volley.toolbox.NetworkImageView;
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.transition.Transition;
 import com.newsparkapps.norwayfmradio.Circle_image;
 import com.newsparkapps.norwayfmradio.FmConstants;
-import com.newsparkapps.norwayfmradio.MyApp;
 import com.newsparkapps.norwayfmradio.PlaybackStatus;
 import com.newsparkapps.norwayfmradio.R;
 import com.newsparkapps.norwayfmradio.RadioManager;
@@ -31,7 +31,7 @@ import com.newsparkapps.norwayfmradio.Station;
 import com.newsparkapps.norwayfmradio.StationChangedEvent;
 import com.newsparkapps.norwayfmradio.Utils;
 import com.newsparkapps.norwayfmradio.activities.Home;
-import com.newsparkapps.norwayfmradio.ads.AdmobUtils;
+import com.newsparkapps.norwayfmradio.ads.InterstitialAdManager;
 import com.newsparkapps.norwayfmradio.db.DatabaseHandler;
 import com.newsparkapps.norwayfmradio.models.MyFourites;
 import com.newsparkapps.norwayfmradio.util.Shoutcast;
@@ -48,8 +48,7 @@ public class PlayerFragment extends BaseFragment {
     private ImageView favorites, bgImage;
     private ImageButton trigger;
     private TextView subPlayerName;
-    private NetworkImageView subPlayerImage;
-    ImageLoader imageLoader;
+    private ImageView subPlayerImage;
     private Bitmap stationImageBitmap;
     private TextView stationName;
     private SeekBar volumeSeekBar;
@@ -65,7 +64,7 @@ public class PlayerFragment extends BaseFragment {
     private boolean isFavorite;
     @Override
     protected String getToolbarTitle() {
-        return "Norway FM Radio";
+        return "Norway FM Radios";
     }
 
     @Nullable
@@ -87,9 +86,7 @@ public class PlayerFragment extends BaseFragment {
         setupAudioControls();
         setupClickListeners();
 
-
         db = new DatabaseHandler(requireContext());
-        imageLoader = MyApp.getInstance().getImageLoader();
         return rootView;
     }
 
@@ -159,43 +156,45 @@ public class PlayerFragment extends BaseFragment {
                                 if (!isAdded()) return;
 
                                 Home activity = (Home) requireActivity();
+                                activity
+                                        .getSupportFragmentManager()
+                                        .popBackStack();
+                                InterstitialAdManager.getInstance().showIfAvailable(activity);
 
-                                if(AdmobUtils.isInterstitialAdLoaded()) {
-                                    AdmobUtils.showInterstitialAd(activity);
-                                    activity
-                                            .getSupportFragmentManager()
-                                            .popBackStack();
-                                } else {
-                                    activity
-                                            .getSupportFragmentManager()
-                                            .popBackStack();
-                                }
                             }
                         });
     }
 
     private void loadStationImage(String imageUrl) {
         try {
-            imageLoader.get(imageUrl, new ImageLoader.ImageListener() {
+            Glide.with(this)
+                    .asBitmap()
+                    .load(imageUrl)
+                    .into(new CustomTarget<Bitmap>() {
 
-                @Override
-                public void onResponse(
-                        ImageLoader.ImageContainer response,
-                        boolean isImmediate
-                ) {
-                    if (response.getBitmap() != null) {
-                        stationImageBitmap = response.getBitmap();
-                        stationIcon.setImageBitmap(stationImageBitmap);
-                    }
-                }
+                        @Override
+                        public void onResourceReady(
+                                @NonNull Bitmap resource,
+                                @Nullable Transition<? super Bitmap> transition
+                        ) {
+                            stationImageBitmap = resource;
+                            stationIcon.setImageBitmap(stationImageBitmap);
+                        }
 
-                @Override
-                public void onErrorResponse(VolleyError error) {
-                    Log.e(TAG, "Image load failed", error);
-                }
-            });
+                        @Override
+                        public void onLoadCleared(@Nullable Drawable placeholder) {
+                            // Optional
+                        }
+
+                        @Override
+                        public void onLoadFailed(@Nullable Drawable errorDrawable) {
+                            super.onLoadFailed(errorDrawable);
+                            Log.e(TAG, "Image load failed: " + imageUrl);
+                        }
+                    });
+
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.e(TAG, "Exception while loading station image", e);
         }
     }
 
@@ -281,13 +280,13 @@ public class PlayerFragment extends BaseFragment {
 
         subPlayerName.setText(currentStation.name);
 
-        subPlayerImage.setDefaultImageResId(R.drawable.norway_fm_radio_logo);
 
         if (station.image != null && !station.image.isEmpty()) {
-            subPlayerImage.setImageUrl(
-                    currentStation.image,
-                    imageLoader
-            );
+            Glide.with(requireContext())
+                    .load( currentStation.image)
+                    .placeholder(R.drawable.norway_fm_radio_logo)
+                    .error(R.drawable.norway_fm_radio_logo)
+                    .into(subPlayerImage);
         }
     }
 

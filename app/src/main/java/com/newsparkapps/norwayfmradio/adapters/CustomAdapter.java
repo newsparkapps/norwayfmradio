@@ -4,15 +4,14 @@ import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.android.volley.toolbox.ImageLoader;
-import com.android.volley.toolbox.NetworkImageView;
-import com.newsparkapps.norwayfmradio.MyApp;
+import com.bumptech.glide.Glide;
 import com.newsparkapps.norwayfmradio.R;
 import com.newsparkapps.norwayfmradio.RadioManager;
 import com.newsparkapps.norwayfmradio.util.Shoutcast;
@@ -25,8 +24,6 @@ public class CustomAdapter extends RecyclerView.Adapter<CustomAdapter.MyViewHold
     private final List<Shoutcast> shoutcasts;
     private final RadioManager radioManager;
 
-    private final ImageLoader imageLoader;
-
     /* -------------------- CONSTRUCTOR -------------------- */
 
     public CustomAdapter(@NonNull Context context,
@@ -36,8 +33,6 @@ public class CustomAdapter extends RecyclerView.Adapter<CustomAdapter.MyViewHold
         this.context = context;
         this.shoutcasts = shoutcasts;
         this.radioManager = RadioManager.with(context);
-
-        this.imageLoader = MyApp.getInstance().getImageLoader();
     }
 
     /* -------------------- VIEW HOLDER -------------------- */
@@ -45,7 +40,7 @@ public class CustomAdapter extends RecyclerView.Adapter<CustomAdapter.MyViewHold
     static class MyViewHolder extends RecyclerView.ViewHolder {
 
         final TextView name;
-        final NetworkImageView icon;
+        final ImageView icon;
 
         MyViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -69,15 +64,12 @@ public class CustomAdapter extends RecyclerView.Adapter<CustomAdapter.MyViewHold
         Shoutcast item = shoutcasts.get(position);
         holder.name.setText(item.getName());
 
-        // 🔥 ALWAYS set default & error images
-        holder.icon.setDefaultImageResId(R.drawable.norway_fm_radio_logo);
-        holder.icon.setErrorImageResId(R.drawable.norway_fm_radio_logo);
-
         if (item.getImage() != null && !item.getImage().isEmpty()) {
-            holder.icon.setImageUrl(item.getImage(), imageLoader);
-
-        } else {
-            holder.icon.setDefaultImageResId(R.drawable.norway_fm_radio_logo);
+            Glide.with(context)
+                    .load(item.getImage())
+                    .placeholder(R.drawable.norway_fm_radio_logo)
+                    .error(R.drawable.norway_fm_radio_logo)
+                    .into(holder.icon);
         }
 
         holder.icon.setOnClickListener(v -> onRadioClicked(item));
@@ -86,8 +78,6 @@ public class CustomAdapter extends RecyclerView.Adapter<CustomAdapter.MyViewHold
     @Override
     public void onViewRecycled(@NonNull MyViewHolder holder) {
         super.onViewRecycled(holder);
-        // Cancel pending request safely
-        holder.icon.setImageUrl(null, imageLoader);
     }
 
     @Override
