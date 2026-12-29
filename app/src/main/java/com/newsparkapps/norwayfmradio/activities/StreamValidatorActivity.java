@@ -19,7 +19,7 @@ import com.google.android.exoplayer2.Player;
 import com.newsparkapps.norwayfmradio.R;
 import com.newsparkapps.norwayfmradio.RadioManager;
 import com.newsparkapps.norwayfmradio.db.DatabaseHandler;
-import com.newsparkapps.norwayfmradio.util.Shoutcast;
+import com.newsparkapps.norwayfmradio.models.RadioStation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +30,7 @@ public class StreamValidatorActivity extends AppCompatActivity {
     private TextView resultText;
     private Button startButton;
     private DatabaseHandler db;
-    private List<Shoutcast> stationList;
+    private List<RadioStation> stationList;
     private List<String> reportList = new ArrayList<>();
     private ExoPlayer player;
     private int currentIndex = 0;
@@ -48,7 +48,7 @@ public class StreamValidatorActivity extends AppCompatActivity {
         resultText = findViewById(R.id.resultText);
         startButton = findViewById(R.id.startButton);
 
-        db = new DatabaseHandler(this);
+        db = DatabaseHandler.getInstance(this);
         stationList = db.getAllFmList();
 
         progressBar.setMax(stationList.size());
@@ -76,7 +76,7 @@ public class StreamValidatorActivity extends AppCompatActivity {
             return;
         }
 
-        Shoutcast station = stationList.get(currentIndex);
+        RadioStation station = stationList.get(currentIndex);
 
         statusText.setText("Checking: " + station.getName());
 

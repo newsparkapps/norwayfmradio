@@ -31,6 +31,8 @@ import com.newsparkapps.norwayfmradio.ads.InterstitialAdManager;
 import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MyApp extends Application implements Application.ActivityLifecycleCallbacks, DefaultLifecycleObserver {
@@ -47,7 +49,12 @@ public class MyApp extends Application implements Application.ActivityLifecycleC
 
     private final AtomicBoolean initializationStarted =
             new AtomicBoolean(false);
-
+    private final ExecutorService databaseExecutor =
+            Executors.newSingleThreadExecutor(r -> {
+                Thread thread = new Thread(r, "DatabaseExecutor");
+                thread.setPriority(Thread.NORM_PRIORITY);
+                return thread;
+            });
     private final List<OnMobileAdsInitializedListener> adsListeners =
             new CopyOnWriteArrayList<>();
 
@@ -538,6 +545,10 @@ public class MyApp extends Application implements Application.ActivityLifecycleC
     // ---------------------------------------------------------
     public boolean isInitialized() {
         return mobileAdsInitialized;
+    }
+
+    public ExecutorService getDatabaseExecutor() {
+        return databaseExecutor;
     }
 }
 

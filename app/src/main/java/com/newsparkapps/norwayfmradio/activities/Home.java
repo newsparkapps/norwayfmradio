@@ -1,6 +1,6 @@
 package com.newsparkapps.norwayfmradio.activities;
 
-import static android.view.View.VISIBLE;
+import static android.view.View.GONE;
 import static com.newsparkapps.norwayfmradio.FmConstants.BANNER_AD_CODE;
 
 import android.content.Intent;
@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -50,9 +51,12 @@ public class Home extends AppCompatActivity {
     private static final String TAG = "Home";
     private Toolbar toolbar;
     private AdView bannerAdView;
+    private boolean houseAdFallbackRequested = false;
     CardView houseads;
     TextView adName, adCategory,adButton;
     ImageView adImage;
+
+    private boolean bannerLoaded = false;
     private boolean initialRetryAttempted = false;
     private FrameLayout adContainer;
     private MyApp.InitializationListener adsInitializationListener;
@@ -77,6 +81,9 @@ public class Home extends AppCompatActivity {
         adCategory = findViewById(R.id.adCategory);
         adButton = findViewById(R.id.adButton);
         adImage = findViewById(R.id.adImage);
+
+        adContainer.setVisibility(View.GONE);
+        houseads.setVisibility(View.GONE);
 
         setSupportActionBar(toolbar);
 
@@ -145,14 +152,6 @@ public class Home extends AppCompatActivity {
         }
         Log.d(TAG, "Creating banner");
         bannerAdView = new AdView(this);
-        /*
-         * Add banner to container.
-         */
-        adContainer.removeAllViews();
-        adContainer.addView(bannerAdView);
-        /*
-         * Load banner.
-         */
         loadBannerAd(bannerAdView);
     }
 
@@ -160,59 +159,111 @@ public class Home extends AppCompatActivity {
     // =========================================================
     // LOAD BANNER
     // =========================================================
+
     private void loadBannerAd(@NonNull AdView adView) {
+
         AdSize adSize = AdSize.getInlineAdaptiveBannerAdSize(360,60);
-        BannerAdRequest adRequest = new BannerAdRequest.Builder(BANNER_AD_CODE,adSize).build();
+
+        BannerAdRequest adRequest =
+                new BannerAdRequest.Builder(BANNER_AD_CODE, adSize)
+                        .build();
+
         Log.d(TAG, "Requesting banner");
+
         adView.loadAd(
                 adRequest,
                 new AdLoadCallback<BannerAd>() {
+
                     @Override
                     public void onAdLoaded(@NonNull BannerAd bannerAd) {
-                        Log.d(TAG,"Banner loaded");
-                        mainHandler.post(() -> houseads.setVisibility(View.GONE));
+
+                        Log.d(TAG, "Banner loaded");
+
+                        mainHandler.post(() -> {
+
+                            if (isFinishing() || isDestroyed()) {
+                                return;
+                            }
+                            if (bannerAdView.getParent() == null) {
+                                adContainer.addView(bannerAdView);
+                            }
+
+                            bannerLoaded = true;
+                            hideHouseAdFallback();
+                        });
 
                         bannerAd.setBannerAdRefreshCallback(
                                 new BannerAdRefreshCallback() {
+
                                     @Override
                                     public void onAdRefreshed() {
-                                        Log.d(TAG,"onAdRefreshed");
+
+                                        Log.d(TAG, "Banner refreshed");
+
+                                        mainHandler.post(() -> {
+
+                                            if (isFinishing() || isDestroyed()) {
+                                                return;
+                                            }
+
+                                            bannerLoaded = true;
+                                            hideHouseAdFallback();
+                                        });
                                     }
 
                                     @Override
-                                    public void onAdFailedToRefresh(@NonNull LoadAdError adError) {
-                                        Log.d(TAG,"onAdFailedToRefresh adError "+adError.getMessage());
+                                    public void onAdFailedToRefresh(
+                                            @NonNull LoadAdError adError) {
+
+                                        Log.e(TAG,
+                                                "Banner refresh failed: "
+                                                        + adError.getMessage());
+
                                         mainHandler.post(() -> {
-                                            houseads.setVisibility(VISIBLE);
-                                            Log.d(TAG,"Calling loadHouseAd from onAdFailedToRefresh");
-                                            loadHouseAd();
+
+                                            if (isFinishing() || isDestroyed()) {
+                                                return;
+                                            }
+
+                                            bannerLoaded = false;
+                                            showHouseAdFallback();
                                         });
                                     }
                                 });
                     }
 
-
                     @Override
                     public void onAdFailedToLoad(
                             @NonNull LoadAdError adError) {
-                        Log.e(TAG,"Banner failed to load: "
-                                + adError.getCode()
-                                + " | "
-                                + adError.getMessage()
-                        );
+
+                        Log.e(TAG,
+                                "Banner failed: "
+                                        + adError.getCode()
+                                        + " | "
+                                        + adError.getMessage());
+
                         if (!initialRetryAttempted) {
+
                             initialRetryAttempted = true;
                             retryBannerOnce();
+
                         } else {
+
                             mainHandler.post(() -> {
-                                houseads.setVisibility(View.VISIBLE);
-                                loadHouseAd();
+
+                                if (isFinishing() || isDestroyed()) {
+                                    return;
+                                }
+
+                                bannerLoaded = false;
+                                showHouseAdFallback();
                             });
                         }
                     }
                 }
         );
     }
+
 
     private void retryBannerOnce() {
         mainHandler.postDelayed(() -> {
@@ -300,33 +351,29 @@ public class Home extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         Log.d(TAG, "Home onDestroy");
-        /*
-         * Remove initialization listener.
-         * Important if Activity is destroyed before
-         * Mobile Ads initialization finishes.
-         */
+        mainHandler.removeCallbacksAndMessages(null);
         if (adsInitializationListener != null) {
             MyApp.removeInitializationListener(
                     adsInitializationListener
             );
             adsInitializationListener = null;
         }
-
-        /*
-         * Destroy banner.
-         */
         if (bannerAdView != null) {
+            if (bannerAdView.getParent() instanceof ViewGroup) {
+                ((ViewGroup) bannerAdView.getParent())
+                        .removeView(bannerAdView);
+            }
             bannerAdView.destroy();
             bannerAdView = null;
-            Log.d(TAG, "Banner destroyed");
         }
-
-        /*
-         * Remove banner views.
-         */
         if (adContainer != null) {
             adContainer.removeAllViews();
         }
+        mainHandler.removeCallbacksAndMessages(null);
+        MyApp.removeInitializationListener(
+                adsInitializationListener
+        );
+
         super.onDestroy();
     }
 
@@ -349,72 +396,118 @@ public class Home extends AppCompatActivity {
     }
 
     private void loadHouseAd() {
+
+        if (isFinishing() || isDestroyed()) {
+            Log.d(TAG, "loadHouseAd ignored - Activity destroyed");
+            return;
+        }
+
+        if (houseAdsArray == null || houseAdsArray.length() == 0) {
+            return;
+        }
+
         try {
-            if (houseAdsArray == null || houseAdsArray.length() == 0) {
+            ArrayList<Integer> activeIndexes = new ArrayList<>();
+
+            for (int i = 0; i < houseAdsArray.length(); i++) {
+                JSONObject app = houseAdsArray.getJSONObject(i);
+
+                if (app.optBoolean("active", false)) {
+                    activeIndexes.add(i);
+                }
+            }
+
+            if (activeIndexes.isEmpty()) {
+                houseads.setVisibility(GONE);
                 return;
             }
 
-            try {
-                ArrayList<Integer> activeIndexes = new ArrayList<>();
-                for (int i = 0; i < houseAdsArray.length(); i++) {
-                    JSONObject app = houseAdsArray.getJSONObject(i);
-                    if (app.optBoolean("active", false)) {
-                        activeIndexes.add(i);
-                    }
-                }
-                if (activeIndexes.isEmpty()) {
+            ArrayList<Integer> availableIndexes =
+                    new ArrayList<>(activeIndexes);
+
+            if (availableIndexes.size() > 1) {
+                availableIndexes.remove(
+                        Integer.valueOf(lastHouseAdIndex)
+                );
+            }
+
+            int selectedIndex =
+                    availableIndexes.get(
+                            random.nextInt(
+                                    availableIndexes.size()
+                            )
+                    );
+
+            lastHouseAdIndex = selectedIndex;
+
+            JSONObject selectedApp =
+                    houseAdsArray.getJSONObject(selectedIndex);
+
+            String name = selectedApp.optString("name");
+            String category = selectedApp.optString("category");
+            String imageUrl = selectedApp.optString("image");
+            String url = selectedApp.optString("url");
+
+            adName.setText(name);
+
+            Utils.setFMAnalytics(
+                    "ads_" + name,
+                    this
+            );
+
+            String formattedCategory = category;
+
+            if (!category.isEmpty()) {
+                formattedCategory =
+                        category.substring(0, 1).toUpperCase()
+                                + category.substring(1);
+            }
+
+            adCategory.setText(formattedCategory);
+
+            Glide.with(adImage)
+                    .load(imageUrl)
+                    .placeholder(R.drawable.norway_fm_radio_logo)
+                    .error(R.drawable.norway_fm_radio_logo)
+                    .into(adImage);
+
+            adButton.setOnClickListener(v -> {
+
+                if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                ArrayList<Integer> availableIndexes = new ArrayList<>(activeIndexes);
-                if (availableIndexes.size() > 1) {
-                    availableIndexes.remove(Integer.valueOf(lastHouseAdIndex));
-                }
-                int selectedIndex =
-                        availableIndexes.get(
-                                random.nextInt(
-                                        availableIndexes.size()
-                                )
-                        );
-                lastHouseAdIndex = selectedIndex;
-                JSONObject selectedApp =
-                        houseAdsArray.getJSONObject(selectedIndex);
-                String name = selectedApp.optString("name");
-                String category = selectedApp.optString("category");
-                String imageUrl = selectedApp.optString("image");
-                String url = selectedApp.optString("url");
-                adName.setText(name);
 
-                Utils.setFMAnalytics("ads_"+name, this);
-                String formattedCategory = category;
-                if (!category.isEmpty()) {
-                    formattedCategory =
-                            category.substring(0, 1).toUpperCase()
-                                    + category.substring(1);
+                try {
+                    startActivity(
+                            new Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse(url)
+                            )
+                    );
+
+                    Utils.setFMAnalytics(
+                            "adsclicked_" + name,
+                            this
+                    );
+
+                } catch (Exception e) {
+                    Log.e(
+                            TAG,
+                            "Unable to open house ad",
+                            e
+                    );
                 }
-                adCategory.setText(formattedCategory);
-                Glide.with(Home.this)
-                        .load(imageUrl)
-                        .placeholder(R.drawable.norway_fm_radio_logo)
-                        .error(R.drawable.norway_fm_radio_logo)
-                        .into(adImage);
-                adButton.setOnClickListener(v -> {
-                    try {
-                        startActivity(new Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse(url)
-                        ));
-                        Utils.setFMAnalytics("adsclicked_"+name, this);
-                    } catch (Exception e) {
-                        Log.e(TAG, "Unable to open house ad", e);
-                    }
-                });
-            } catch (JSONException e) {
-                Log.e(TAG, "House ad JSON error", e);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
+            });
+
+        } catch (JSONException e) {
+            Log.e(
+                    TAG,
+                    "House ad JSON error",
+                    e
+            );
         }
     }
+
 
     private void initializeHouseAds() {
         new Thread(() -> {
@@ -422,21 +515,41 @@ public class Home extends AppCompatActivity {
             if (jsonString == null) {
                 return;
             }
+            JSONArray loadedArray;
             try {
                 JSONObject root = new JSONObject(jsonString);
-                houseAdsArray = root.getJSONArray("apps");
-                Log.d(
-                        TAG,
-                        "House ads loaded: "
-                                + houseAdsArray.length()
-                );
+                loadedArray = root.getJSONArray("apps");
             } catch (JSONException e) {
-                Log.e(
-                        TAG,
-                        "Invalid house ads JSON",
-                        e
-                );
+                Log.e(TAG, "Invalid house ads JSON", e);
+                return;
             }
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                houseAdsArray = loadedArray;
+                if (houseAdFallbackRequested) {
+                    showHouseAdFallback();
+                }
+                Log.d(TAG, "House ads loaded: " +
+                        houseAdsArray.length());
+            });
         }).start();
+    }
+
+    private void showHouseAdFallback() {
+        houseAdFallbackRequested = true;
+        if (houseAdsArray == null || houseAdsArray.length() == 0) {
+            return;
+        }
+        adContainer.setVisibility(View.GONE);
+        houseads.setVisibility(View.VISIBLE);
+        loadHouseAd();
+    }
+
+    private void hideHouseAdFallback() {
+        houseAdFallbackRequested = false;
+        houseads.setVisibility(View.GONE);
+        adContainer.setVisibility(View.VISIBLE);
     }
 }

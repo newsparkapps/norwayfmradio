@@ -20,6 +20,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.core.app.NotificationCompat;
 
 import com.bumptech.glide.Glide;
@@ -90,6 +91,7 @@ public class RadioServices extends Service implements Player.Listener {
 
     /* ===================== SERVICE LIFECYCLE ===================== */
 
+    @RequiresApi(api = Build.VERSION_CODES.S)
     @Override
     public void onCreate() {
         super.onCreate();
@@ -298,7 +300,7 @@ public class RadioServices extends Service implements Player.Listener {
         String title =
                 currentStation != null
                         ? currentStation.name
-                        : "Bollywood FM Radio";
+                        : "Punjabi FM Radio";
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(title)
@@ -377,6 +379,7 @@ public class RadioServices extends Service implements Player.Listener {
                     }
                 });
     }
+
 
     /* ===================== STOP ===================== */
 

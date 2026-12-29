@@ -1,115 +1,168 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<RelativeLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/bglayout"
-    android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bgcolor">
 
+    <!-- Background -->
     <ImageView
         android:id="@+id/bgImage"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_alignParentTop="true"
-        android:alpha="0.3"
-        android:scaleType="fitXY"
-        android:src="@drawable/norway_fm_radio_logo" />
+        android:alpha="0.20"
+        android:scaleType="centerCrop"
+        android:src="@drawable/norwayfmradio"
+        android:contentDescription="@null" />
 
+    <!-- Station Logo -->
     <com.newsparkapps.norwayfmradio.Circle_image
         android:id="@+id/stationimage"
-        android:layout_width="180dp"
-        android:layout_height="180dp"
-        android:scaleType="centerCrop"
-        android:src="@drawable/norway_fm_radio_logo"
+        android:layout_width="110dp"
+        android:layout_height="110dp"
         android:layout_centerInParent="true"
-        android:padding="5dp"
-        app:border_color="@android:color/transparent"
-        app:border_width="0dp" />
+        android:scaleType="centerCrop"
+        android:contentDescription="Radio station logo" />
 
+    <!-- Lottie Wave Animation -->
     <com.airbnb.lottie.LottieAnimationView
         android:id="@+id/animationView"
-        android:layout_width="800dp"
-        android:layout_height="800dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         android:layout_centerInParent="true"
-        android:scaleX="1.5"
-        android:scaleY="1.5"
         app:lottie_autoPlay="true"
         app:lottie_loop="true"
         app:lottie_rawRes="@raw/wave1" />
 
-    <TextView
-        android:id="@+id/stationame"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="stationame"
-        android:textColor="#fff"
-        android:textSize="20sp"
-        android:layout_marginTop="20dp"
-        android:layout_centerHorizontal="true"
-        android:layout_below="@+id/stationimage" />
-
+    <!-- Main Player Content -->
     <LinearLayout
-        android:id="@+id/playTriggerlayout"
-        android:layout_width="fill_parent"
+        android:id="@+id/playerContent"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:layout_below="@+id/stationame"
-        android:layout_marginTop="5dp">
+        android:layout_below="@+id/stationimage"
+        android:layout_marginStart="24dp"
+        android:layout_marginTop="20dp"
+        android:layout_marginEnd="24dp"
+        android:gravity="center"
+        android:orientation="vertical">
 
-        <ImageButton
-            android:id="@+id/playTrigger"
-            android:layout_width="60dp"
+        <!-- Station Name -->
+        <TextView
+            android:id="@+id/stationame"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_centerHorizontal="true"
-            android:background="@null"
-            android:layout_weight="1"
-            app:srcCompat="@drawable/ic_play"
-            android:backgroundTint="@android:color/transparent"
-            tools:ignore="VectorDrawableCompat" />
+            android:gravity="center"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:text="Select a Radio Station"
+            android:textColor="@android:color/white"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
+        <!-- Playback Controls -->
+        <LinearLayout
+            android:id="@+id/playTriggerlayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <!-- Previous Station -->
+            <ImageButton
+                android:id="@+id/previousStation"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="18dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Previous station"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
+                android:src="@android:drawable/ic_media_previous"
+                app:tint="@android:color/white" />
+
+            <!-- Play / Pause -->
+            <ImageButton
+                android:id="@+id/playTrigger"
+                android:layout_width="72dp"
+                android:layout_height="72dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Play or pause radio"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_play"
+                app:tint="@android:color/white"
+                tools:ignore="VectorDrawableCompat" />
+
+            <!-- Next Station -->
+            <ImageButton
+                android:id="@+id/nextStation"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="18dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Next station"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
+                android:src="@android:drawable/ic_media_next"
+                app:tint="@android:color/white" />
+
+        </LinearLayout>
+
+        <!-- Favorite Control -->
         <ImageView
             android:id="@+id/favorites"
-            android:layout_width="50dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            app:srcCompat="@drawable/ic_favorites"/>
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="20dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Add or remove favorite"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            app:srcCompat="@drawable/ic_favorites" />
 
     </LinearLayout>
 
+    <!-- Volume Controls -->
     <LinearLayout
+        android:id="@+id/volumeControls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="24dp"
+        android:layout_marginBottom="16dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:layout_width="fill_parent"
-        android:layout_height="60dp"
-        android:layout_above="@+id/ad_view_container"
-        android:layout_marginBottom="60dp"
-        android:padding="15dp">
+        android:padding="8dp">
 
         <ImageView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            app:srcCompat="@drawable/ic_volume_mute"
-            android:layout_weight="1"/>
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:contentDescription="Volume down"
+            android:src="@drawable/ic_volume_mute"
+            app:tint="@android:color/white" />
 
         <SeekBar
             android:id="@+id/seekBar"
-            android:layout_width="match_parent"
-            android:layout_gravity="center|center_horizontal|center_vertical"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1" />
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:max="100"
+            android:progressTint="@android:color/white"
+            android:thumbTint="@android:color/white" />
 
         <ImageView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            app:srcCompat="@drawable/ic_volume_up"
-            android:layout_weight="1"/>
-    </LinearLayout>
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:contentDescription="Volume up"
+            android:src="@drawable/ic_volume_up"
+            app:tint="@android:color/white" />
 
-    <FrameLayout
-        android:id="@+id/ad_view_container"
-        android:layout_width="fill_parent"
-        android:layout_height="wrap_content"
-        android:layout_alignParentBottom="true"/>
+    </LinearLayout>
 
 </RelativeLayout>

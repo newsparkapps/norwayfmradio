@@ -10,8 +10,8 @@ android {
         applicationId "com.newsparkapps.norwayfmradio"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 70
-        versionName "10.0"
+        versionCode 85
+        versionName "15.5"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled true
         vectorDrawables.useSupportLibrary = true
@@ -21,10 +21,11 @@ android {
     namespace 'com.newsparkapps.norwayfmradio'
 
     buildTypes {
-        /*release {
-            minifyEnabled false
+        release {
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-        }*/
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
@@ -38,22 +39,22 @@ dependencies {
     implementation 'androidx.cardview:cardview:1.0.0'
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     implementation 'com.android.volley:volley:1.2.1'
-    implementation 'com.google.code.gson:gson:2.14.0'
+    implementation 'com.google.code.gson:gson:2.15.0'
     implementation 'androidx.multidex:multidex:2.0.1'
-    implementation platform('com.google.firebase:firebase-bom:34.19.0')
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-config'
     implementation 'com.google.firebase:firebase-crashlytics'
     implementation 'com.google.firebase:firebase-analytics'
     implementation "androidx.media:media:1.8.0"
     implementation 'org.greenrobot:eventbus:3.3.1'
     implementation 'androidx.work:work-runtime:2.12.0'
-    implementation("com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.5.0")
+    implementation("com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0")
     implementation 'com.facebook.shimmer:shimmer:0.5.0@aar'
     implementation 'com.google.android.exoplayer:exoplayer:2.19.1'
-    implementation 'com.airbnb.android:lottie:6.0.0'
+    implementation 'com.airbnb.android:lottie:6.7.1'
     def lifecycle_version = "2.2.0"
     implementation "androidx.lifecycle:lifecycle-extensions:$lifecycle_version"
-    implementation "androidx.lifecycle:lifecycle-runtime:2.11.0"
+    implementation "androidx.lifecycle:lifecycle-runtime:2.11.1"
     //noinspection LifecycleAnnotationProcessorWithJava8
     annotationProcessor "androidx.lifecycle:lifecycle-compiler:$lifecycle_version"
     implementation "com.google.android.play:review:2.0.2"

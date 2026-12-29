@@ -40,7 +40,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.volley.DefaultRetryPolicy;
 import com.android.volley.Request;
-import com.android.volley.toolbox.ImageLoader;
 import com.android.volley.toolbox.StringRequest;
 import com.bumptech.glide.Glide;
 import com.facebook.shimmer.ShimmerFrameLayout;
@@ -61,6 +60,7 @@ import com.newsparkapps.norwayfmradio.activities.Home;
 import com.newsparkapps.norwayfmradio.activities.StreamValidatorActivity;
 import com.newsparkapps.norwayfmradio.adapters.CustomAdapter;
 import com.newsparkapps.norwayfmradio.db.DatabaseHandler;
+import com.newsparkapps.norwayfmradio.models.RadioStation;
 import com.newsparkapps.norwayfmradio.util.Shoutcast;
 import com.newsparkapps.norwayfmradio.util.ShoutcastHelper;
 
@@ -78,6 +78,8 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 
 public class HomeFragment extends BaseFragment {
     private static final String PREF_NAME = "fm_sync_pref";
@@ -94,18 +96,23 @@ public class HomeFragment extends BaseFragment {
     private TextView subPlayerName;
     private ImageView subPlayerImage;
     private RadioManager radioManager;
-    private ImageLoader imageLoader;
     private Station pendingStation;
-    private final ArrayList<Shoutcast> fmList = new ArrayList<>();
+    private final ArrayList<RadioStation> fmList = new ArrayList<>();
     private boolean isDataLoaded = false;
     private DatabaseHandler db;
     private boolean doubleBackToExitPressedOnce = false;
     private static final int PERMISSION_REQUEST_CODE = 112;
+    private ExecutorService databaseExecutor;
+    private StringRequest activeRequest;
+    private final Handler mainHandler =
+            new Handler(Looper.getMainLooper());
+    private int viewGeneration = 0;
+    private Context appContext;
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-
+        
         requireActivity().addMenuProvider(
                 new MenuProvider() {
                     @Override
@@ -156,10 +163,22 @@ public class HomeFragment extends BaseFragment {
         subPlayerName = view.findViewById(R.id.subplayername);
         subPlayerImage = view.findViewById(R.id.subplayerimage);
 
-        db = new DatabaseHandler(requireContext());
+        appContext = requireContext().getApplicationContext();
+        db = DatabaseHandler.getInstance(appContext);
 
+        MyApp app = MyApp.getInstance();
+
+        if (app == null) {
+            Log.e("HomeFragment", "MyApp instance is null");
+        } else {
+            databaseExecutor = app.getDatabaseExecutor();
+        }
         setupRecyclerView();
         setupClickListeners();
+
+        if (UserActionTracker.launchCount(requireContext()) == 5) {
+            ReviewManager.checkAndLaunchReview(requireActivity());
+        }
 
         promo.setOnTouchListener((v, event) -> {
 
@@ -190,8 +209,19 @@ public class HomeFragment extends BaseFragment {
 
         radioManager = RadioManager.with(requireContext());
 
+        viewGeneration++;
+
+        int generation = viewGeneration;
+
+        startLoading();
 
         if (shouldFetchFromServer()) {
+            loadRadioStations(generation);
+        } else {
+            loadCachedStations(generation);
+        }
+
+        /*if (shouldFetchFromServer()) {
             loadRadioStations();
         } else {
             List<Shoutcast> list = db.getAllFmList();
@@ -212,12 +242,26 @@ public class HomeFragment extends BaseFragment {
             if (UserActionTracker.launchCount(requireContext()) > 5) {
                 ReviewManager.checkAndLaunchReview(requireActivity());
             }
-        }
+        }*/
 
         requestNotificationPermission();
         Utils.setFMAnalytics("Home", requireActivity());
         handleBackPress();
         return view;
+    }
+
+    private void startLoading() {
+        if (shimmerFrameLayout != null) {
+            shimmerFrameLayout.setVisibility(View.VISIBLE);
+            shimmerFrameLayout.startShimmer();
+        }
+    }
+
+    private void stopLoading() {
+        if (shimmerFrameLayout != null) {
+            shimmerFrameLayout.stopShimmer();
+            shimmerFrameLayout.setVisibility(View.GONE);
+        }
     }
 
     private void setupClickListeners() {
@@ -260,7 +304,7 @@ public class HomeFragment extends BaseFragment {
 
     @Override
     protected String getToolbarTitle() {
-        return "Norway FM Radios";
+        return "Norway Radio";
     }
 
     @Override
@@ -271,7 +315,7 @@ public class HomeFragment extends BaseFragment {
         try {
 
             if (!isDataLoaded) {
-                // loadRadioStations();
+               // loadRadioStations();
                 isDataLoaded = true;
             }
         } catch (Exception e) {
@@ -282,7 +326,7 @@ public class HomeFragment extends BaseFragment {
     @Subscribe(sticky = true, threadMode = ThreadMode.MAIN)
     public void onStationChanged(StationChangedEvent event) {
         if (event == null || event.station == null) return;
-        Log.i("BollywoodFM","onStationChanged event "+event);
+        Log.i("PunjabiFM","onStationChanged event "+event);
         pendingStation = event.station;
         Station station = event.station;
         if (event.isPlaying) {
@@ -300,6 +344,7 @@ public class HomeFragment extends BaseFragment {
                     .error(R.drawable.norway_fm_radio_logo)
                     .into(subPlayerImage);
         }
+
         subPlayer.setVisibility(View.VISIBLE);
     }
 
@@ -319,6 +364,30 @@ public class HomeFragment extends BaseFragment {
 
     @Override
     public void onDestroyView() {
+
+        viewGeneration++;
+
+        if (activeRequest != null) {
+            activeRequest.cancel();
+            activeRequest = null;
+        }
+
+        stopLoading();
+
+        if (handler != null && holdRunnable != null) {
+            handler.removeCallbacks(holdRunnable);
+        }
+
+        radioRecyclerView = null;
+        shimmerFrameLayout = null;
+        subPlayer = null;
+        trigger = null;
+        promo = null;
+        subPlayerName = null;
+        subPlayerImage = null;
+
+        adapterMusic = null;
+
         super.onDestroyView();
     }
 
@@ -354,20 +423,238 @@ public class HomeFragment extends BaseFragment {
         Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
     }
 
-    private void loadRadioStations() {
-        shimmerFrameLayout.startShimmer();
-        shimmerFrameLayout.setVisibility(View.VISIBLE);
+    private void loadRadioStations(int generation) {
 
-        StringRequest request = new StringRequest(Request.Method.GET, FM_JSON_URL,
-                this::parseResponse,
-                error -> loadBackup());
+        if (databaseExecutor == null || databaseExecutor.isShutdown()) {
+            Log.e("HomeFragment", "Database executor unavailable");
+            loadCachedStations(generation);
+            return;
+        }
+
+        startLoading();
+
+        StringRequest request = new StringRequest(
+                Request.Method.GET,
+                FM_JSON_URL,
+
+                response -> {
+                    Log.d("HomeFragment", "API response received");
+
+                    executeDatabaseTask(() -> {
+                        try {
+                            List<RadioStation> stations =
+                                    parseAndSaveStations(response);
+
+                            saveTodayAsSyncDate();
+
+                            mainHandler.post(() -> {
+                                if (!isCurrentView(generation)) return;
+
+                                displayStations(stations);
+                                stopLoading();
+
+                                Log.i(
+                                        "HomeFragment",
+                                        "Stations loaded: " + stations.size()
+                                );
+
+                                if (stations.isEmpty()) {
+                                    showLoadError("No radio stations available");
+                                }
+                            });
+
+                        } catch (Exception e) {
+                            Log.e(
+                                    "HomeFragment",
+                                    "Failed to parse/save radio stations",
+                                    e
+                            );
+
+                            loadCachedStations(generation);
+                        }
+                    }, generation);
+                },
+
+                error -> {
+                    Log.e("HomeFragment", "Radio API request failed", error);
+                    loadCachedStations(generation);
+                }
+        );
+
+        request.setShouldCache(false);
 
         request.setRetryPolicy(new DefaultRetryPolicy(
-                10000,
-                DefaultRetryPolicy.DEFAULT_MAX_RETRIES,
-                DefaultRetryPolicy.DEFAULT_BACKOFF_MULT));
+                15000,
+                2,
+                DefaultRetryPolicy.DEFAULT_BACKOFF_MULT
+        ));
 
-        MyApp.getInstance().addToRequestQueue(request);
+        activeRequest = request;
+
+        try {
+            MyApp app = MyApp.getInstance();
+
+            if (app == null) {
+                throw new IllegalStateException("MyApp instance is null");
+            }
+
+            app.addToRequestQueue(request);
+
+            Log.d("HomeFragment", "Radio request enqueued");
+
+        } catch (Exception e) {
+            Log.e("HomeFragment", "Unable to enqueue request", e);
+            loadCachedStations(generation);
+        }
+    }
+
+    private List<RadioStation> parseAndSaveStations(String response)
+            throws Exception {
+
+        if (response == null || response.trim().isEmpty()) {
+            throw new IllegalArgumentException("Empty API response");
+        }
+
+        JSONArray array = new JSONArray(response);
+
+        List<RadioStation> stations = new ArrayList<>();
+
+        // First row is the spreadsheet header.
+        for (int i = 1; i < array.length(); i++) {
+
+            JSONObject object = array.getJSONObject(i);
+
+            String name = object.optString("name", "").trim();
+            String image = object.optString("image", "").trim();
+            String stream = object.optString("stream", "").trim();
+
+            if (name.isEmpty() || stream.isEmpty()) {
+                Log.w("HomeFragment", "Skipping invalid station at row " + i);
+                continue;
+            }
+
+            RadioStation station = new RadioStation();
+            station.setName(name);
+            station.setImage(image);
+            station.setUrl(stream);
+
+            stations.add(station);
+        }
+
+        // Save the validated stations to SQLite.
+        db.clearFmList();
+
+        for (RadioStation station : stations) {
+            db.addShoutcastToList(station);
+        }
+
+        Log.d(
+                "HomeFragment",
+                "Database updated with " + stations.size() + " stations"
+        );
+
+        return stations;
+    }
+
+    private void executeDatabaseTask(Runnable task, int generation) {
+
+        if (databaseExecutor == null || databaseExecutor.isShutdown()) {
+            Log.e("HomeFragment", "Database executor is unavailable");
+            loadCachedStations(generation);
+            return;
+        }
+
+        try {
+            databaseExecutor.execute(task);
+
+        } catch (RejectedExecutionException e) {
+            Log.e("HomeFragment", "Database task rejected", e);
+            loadCachedStations(generation);
+        }
+    }
+
+    private void loadCachedStations(int generation) {
+
+        if (databaseExecutor == null || databaseExecutor.isShutdown()) {
+            mainHandler.post(() -> {
+                if (!isCurrentView(generation)) return;
+
+                stopLoading();
+                showLoadError("Unable to load radio stations");
+            });
+            return;
+        }
+
+        executeDatabaseTask(() -> {
+
+            List<RadioStation> cachedStations;
+
+            try {
+                cachedStations = db.getAllFmList();
+
+                if (cachedStations == null) {
+                    cachedStations = new ArrayList<>();
+                }
+
+                // Your existing database ordering is DESC.
+                // Reverse it to restore the original server order.
+                Collections.reverse(cachedStations);
+            } catch (Exception e) {
+                Log.e("HomeFragment", "Unable to read cached stations", e);
+                cachedStations = new ArrayList<>();
+            }
+
+            List<RadioStation> finalList = cachedStations;
+
+            mainHandler.post(() -> {
+                if (!isCurrentView(generation)) return;
+
+                displayStations(finalList);
+                stopLoading();
+
+                Log.d(
+                        "HomeFragment",
+                        "Cached stations loaded: " + finalList.size()
+                );
+
+                if (finalList.isEmpty()) {
+                    showLoadError("No radio stations available");
+                }
+            });
+
+        }, generation);
+    }
+
+    private boolean isCurrentView(int generation) {
+        return isAdded()
+                && getView() != null
+                && generation == viewGeneration;
+    }
+
+    private void displayStations(List<RadioStation> stations) {
+
+        if (!isAdded() || radioRecyclerView == null) return;
+
+        List<RadioStation> safeList =
+                stations == null ? new ArrayList<>() : stations;
+
+        adapterMusic = new CustomAdapter(
+                requireActivity(),
+                safeList,
+                "Dashboard"
+        );
+
+        radioRecyclerView.setAdapter(adapterMusic);
+    }
+
+    private void showLoadError(String message) {
+        if (!isAdded()) return;
+
+        Toast.makeText(
+                requireContext(),
+                message,
+                Toast.LENGTH_SHORT
+        ).show();
     }
 
     private void parseResponse(String response) {
@@ -382,7 +669,7 @@ public class HomeFragment extends BaseFragment {
 
             for (int i = 1; i < array.length(); i++) {
                 JSONObject obj = array.getJSONObject(i);
-                Shoutcast s = new Shoutcast();
+                RadioStation s = new RadioStation();
                 s.setName(obj.getString("name"));
                 s.setImage(obj.getString("image"));
                 s.setUrl(obj.getString("stream"));
@@ -391,11 +678,11 @@ public class HomeFragment extends BaseFragment {
 
             Gson gson = new Gson();
             Type listType = new TypeToken<List<Shoutcast>>(){}.getType();
-            List<Shoutcast> serverList =
+            List<RadioStation> serverList =
                     gson.fromJson(response, listType);
             db.clearFmList();
             // Save to DB
-            for (Shoutcast item : serverList) {
+            for (RadioStation item : serverList) {
                 db.addShoutcastToList(item);
             }
 
@@ -428,26 +715,15 @@ public class HomeFragment extends BaseFragment {
         }
     }
     private boolean shouldFetchFromServer() {
-
-        SharedPreferences prefs =
-                requireContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-
+        SharedPreferences prefs = requireContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
         String lastSyncDate = prefs.getString(KEY_LAST_SYNC, "");
-
-        String todayDate = new SimpleDateFormat("yyyyMMdd",
-                Locale.getDefault()).format(new Date());
-
+        String todayDate = new SimpleDateFormat("yyyyMMdd",Locale.getDefault()).format(new Date());
         return !todayDate.equals(lastSyncDate);
     }
 
     private void saveTodayAsSyncDate() {
-
-        SharedPreferences prefs =
-                requireContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-
-        String todayDate = new SimpleDateFormat("yyyyMMdd",
-                Locale.getDefault()).format(new Date());
-
+        SharedPreferences prefs = requireContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        String todayDate = new SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(new Date());
         prefs.edit().putString(KEY_LAST_SYNC, todayDate).apply();
     }
 }

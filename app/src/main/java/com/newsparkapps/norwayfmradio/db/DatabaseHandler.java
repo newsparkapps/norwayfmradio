@@ -9,16 +9,16 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
-import android.util.Log;
 
 import com.newsparkapps.norwayfmradio.models.MyFourites;
+import com.newsparkapps.norwayfmradio.models.RadioStation;
 import com.newsparkapps.norwayfmradio.util.Shoutcast;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class DatabaseHandler extends SQLiteOpenHelper {
-    private static final int DATABASE_VERSION = 2;
+    private static final int DATABASE_VERSION = 3;
     private static final String DATABASE_NAME = "favoritesManager";
     private static final String TABLE_MESSAGE = "favorites";
     private static final String MY_FM_LIST = "myfmlist";
@@ -27,8 +27,29 @@ public class DatabaseHandler extends SQLiteOpenHelper {
     private static final String KEY_URL = "url";
     private static final String KEY_IMG = "img";
 
-    public DatabaseHandler(Context context) {
+    private DatabaseHandler(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
+        setWriteAheadLoggingEnabled(true);
+    }
+
+    private static volatile DatabaseHandler instance;
+
+    public static DatabaseHandler getInstance(Context context) {
+        if (context == null) {
+            throw new IllegalArgumentException("Context cannot be null");
+        }
+
+        if (instance == null) {
+            synchronized (DatabaseHandler.class) {
+                if (instance == null) {
+                    instance = new DatabaseHandler(
+                            context.getApplicationContext()
+                    );
+                }
+            }
+        }
+
+        return instance;
     }
 
     // Creating Tables
@@ -68,7 +89,7 @@ public class DatabaseHandler extends SQLiteOpenHelper {
         db.close();
     }
 
-    public void addShoutcastToList(Shoutcast shoutcast) {
+    public void addShoutcastToList(RadioStation shoutcast) {
 
         SQLiteDatabase db = this.getWritableDatabase();
 
@@ -103,39 +124,15 @@ public class DatabaseHandler extends SQLiteOpenHelper {
         db.close();
     }
 
-
-    // Getting single contact
-    public boolean getFavorite(String name) {
-        boolean status = false;
-
-        SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor = db.rawQuery("select "+KEY_NAME+" from "
-                        + TABLE_MESSAGE + " where " + KEY_NAME + "=?",
-                new String[] {name});
-        if (cursor != null && cursor.moveToFirst()) {
-            String fmname = cursor.getString(cursor.getColumnIndex(KEY_NAME));
-            Log.i("roney",fmname);
-            if (fmname.equals(name)) {
-                status = true;
-            } else {
-                status = false;
-            }
-        } else {
-            cursor.close();
-        }
-        return status;
-
-    }
-
     // Getting All Contacts
-    public List<Shoutcast> getAllFourites() {
-        List<Shoutcast> mymessagesList= new ArrayList<Shoutcast>();
+    public List<RadioStation> getAllFourites() {
+        List<RadioStation> mymessagesList= new ArrayList<RadioStation>();
         String selectQuery = "SELECT  * FROM " + TABLE_MESSAGE + " ORDER BY " +KEY_ID+ " DESC";
         SQLiteDatabase db = this.getWritableDatabase();
         Cursor cursor = db.rawQuery(selectQuery, null);
         if (cursor.moveToFirst()) {
             do {
-                Shoutcast shoutcast = new Shoutcast();
+                RadioStation shoutcast = new RadioStation();
                 shoutcast.setId(Integer.parseInt(cursor.getString(0)));
                 shoutcast.setName(cursor.getString(1));
                 shoutcast.setUrl(cursor.getString(2));
@@ -160,9 +157,9 @@ public class DatabaseHandler extends SQLiteOpenHelper {
         db.close();
     }
 
-    public List<Shoutcast> getAllFmList() {
+    public List<RadioStation> getAllFmList() {
 
-        List<Shoutcast> fmList = new ArrayList<>();
+        List<RadioStation> fmList = new ArrayList<>();
 
         SQLiteDatabase db = this.getReadableDatabase();
 
@@ -174,7 +171,7 @@ public class DatabaseHandler extends SQLiteOpenHelper {
         if (cursor != null) {
             if (cursor.moveToFirst()) {
                 do {
-                    Shoutcast shoutcast = new Shoutcast();
+                    RadioStation shoutcast = new RadioStation();
                     shoutcast.setId(cursor.getInt(cursor.getColumnIndexOrThrow(KEY_ID)));
                     shoutcast.setName(cursor.getString(cursor.getColumnIndexOrThrow(KEY_NAME)));
                     shoutcast.setUrl(cursor.getString(cursor.getColumnIndexOrThrow(KEY_URL)));

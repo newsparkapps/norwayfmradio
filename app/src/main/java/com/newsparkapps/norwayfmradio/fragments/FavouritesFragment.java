@@ -4,6 +4,7 @@ package com.newsparkapps.norwayfmradio.fragments;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -22,7 +23,6 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.android.volley.toolbox.ImageLoader;
 import com.bumptech.glide.Glide;
 import com.newsparkapps.norwayfmradio.GridSpacingItemDecoration;
 import com.newsparkapps.norwayfmradio.PlaybackStatus;
@@ -34,7 +34,7 @@ import com.newsparkapps.norwayfmradio.Utils;
 import com.newsparkapps.norwayfmradio.activities.Home;
 import com.newsparkapps.norwayfmradio.adapters.CustomAdapter;
 import com.newsparkapps.norwayfmradio.db.DatabaseHandler;
-import com.newsparkapps.norwayfmradio.util.Shoutcast;
+import com.newsparkapps.norwayfmradio.models.RadioStation;
 
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
@@ -49,12 +49,11 @@ public class FavouritesFragment extends BaseFragment {
     ImageButton trigger;
     private TextView subPlayerName;
     private Station pendingStation;
-    private ImageLoader imageLoader;
     private ImageView subPlayerImage;
     CustomAdapter adapterMusic;
     DatabaseHandler db;
+    private Context appContext;
     private RadioManager radioManager;
-
     TextView status;
     RecyclerView radiorecyclerView;
 
@@ -66,8 +65,8 @@ public class FavouritesFragment extends BaseFragment {
             @Nullable Bundle savedInstanceState
     ) {
         View rootView = inflater.inflate(R.layout.favoritesfm, container, false);
-
-        List<Shoutcast> shoutcasts = new ArrayList<Shoutcast>();
+ 
+        List<RadioStation> shoutcasts = new ArrayList<RadioStation>();
         subPlayer = rootView.findViewById(R.id.sub_player);
         trigger = rootView.findViewById(R.id.playTrigger);
         status = rootView.findViewById(R.id.status);
@@ -93,15 +92,16 @@ public class FavouritesFragment extends BaseFragment {
         radiorecyclerView.setItemAnimator(new DefaultItemAnimator());
         radiorecyclerView.addItemDecoration(new GridSpacingItemDecoration(columns, 8, true));
         radiorecyclerView.setHasFixedSize(true);
-
+ 
 
         trigger.setOnClickListener(v -> togglePlayback());
 
-        db = new DatabaseHandler(requireContext());
-        List<Shoutcast> myFourites = db.getAllFourites();
-        for (Shoutcast cn : myFourites)
+        appContext = requireContext().getApplicationContext();
+        db = DatabaseHandler.getInstance(appContext);
+        List<RadioStation> myFourites = db.getAllFourites();
+        for (RadioStation cn : myFourites)
         {
-            Shoutcast items = new Shoutcast(cn.getName(),cn.getUrl(),cn.getImage());
+            RadioStation items = new RadioStation(cn.getName(),cn.getUrl(),cn.getImage());
             shoutcasts.add(items);
         }
 
@@ -118,7 +118,7 @@ public class FavouritesFragment extends BaseFragment {
 
         subPlayer.setOnClickListener(v ->
         {
-            activity.loadFragment(new com.newsparkapps.norwayfmradio.fragments.PlayerFragment(), true);
+            activity.loadFragment(new PlayerFragment(), true);
         });
 
         handleBackPress();
@@ -195,10 +195,19 @@ public class FavouritesFragment extends BaseFragment {
         super.onStop();
     }
 
-    @Subscribe
+    @Subscribe(threadMode = ThreadMode.MAIN)
     public void onEvent(String status) {
+
+        if (!isAdded() || getView() == null) {
+            return;
+        }
+
         if (PlaybackStatus.ERROR.equals(status)) {
-            Toast.makeText(requireContext(), "Station not available", Toast.LENGTH_SHORT).show();
+            Toast.makeText(
+                    requireContext(),
+                    "Station not available",
+                    Toast.LENGTH_SHORT
+            ).show();
         }
         updateSubPlayer();
     }

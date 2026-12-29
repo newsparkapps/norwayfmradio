@@ -14,20 +14,20 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.newsparkapps.norwayfmradio.R;
 import com.newsparkapps.norwayfmradio.RadioManager;
-import com.newsparkapps.norwayfmradio.util.Shoutcast;
+import com.newsparkapps.norwayfmradio.models.RadioStation;
 
 import java.util.List;
 
 public class CustomAdapter extends RecyclerView.Adapter<CustomAdapter.MyViewHolder> {
 
     private final Context context;
-    private final List<Shoutcast> shoutcasts;
+    private final List<RadioStation> shoutcasts;
     private final RadioManager radioManager;
 
     /* -------------------- CONSTRUCTOR -------------------- */
 
     public CustomAdapter(@NonNull Context context,
-                         @NonNull List<Shoutcast> shoutcasts,
+                         @NonNull List<RadioStation> shoutcasts,
                          @NonNull String from) {
 
         this.context = context;
@@ -60,8 +60,12 @@ public class CustomAdapter extends RecyclerView.Adapter<CustomAdapter.MyViewHold
     }
 
     @Override
-    public void onBindViewHolder(@NonNull MyViewHolder holder, int position) {
-        Shoutcast item = shoutcasts.get(position);
+    public void onBindViewHolder(
+            @NonNull MyViewHolder holder,
+            int position) {
+
+        RadioStation item = shoutcasts.get(position);
+
         holder.name.setText(item.getName());
 
         if (item.getImage() != null && !item.getImage().isEmpty()) {
@@ -70,9 +74,36 @@ public class CustomAdapter extends RecyclerView.Adapter<CustomAdapter.MyViewHold
                     .placeholder(R.drawable.norway_fm_radio_logo)
                     .error(R.drawable.norway_fm_radio_logo)
                     .into(holder.icon);
+        } else {
+            holder.icon.setImageResource(R.drawable.norway_fm_radio_logo);
         }
 
-        holder.icon.setOnClickListener(v -> onRadioClicked(item));
+        holder.itemView.setOnClickListener(v -> {
+            int currentPosition = holder.getBindingAdapterPosition();
+
+            if (currentPosition == RecyclerView.NO_POSITION) {
+                return;
+            }
+
+            onRadioClicked(currentPosition);
+        });
+    }
+
+    public void onRadioClicked(int position) {
+
+        if (shoutcasts == null ||
+                position < 0 ||
+                position >= shoutcasts.size()) {
+            return;
+        }
+
+        radioManager.setQueueAndPlay(shoutcasts, position);
+
+        Toast.makeText(
+                context,
+                "Loading...",
+                Toast.LENGTH_SHORT
+        ).show();
     }
 
     @Override
@@ -86,7 +117,7 @@ public class CustomAdapter extends RecyclerView.Adapter<CustomAdapter.MyViewHold
     }
 
     /* -------------------- CLICK HANDLER -------------------- */
-    public void onRadioClicked(@NonNull Shoutcast shoutcast) {
+    public void onRadioClicked(@NonNull RadioStation shoutcast) {
         radioManager.play(
                 shoutcast.getName(),
                 shoutcast.getImage(),
